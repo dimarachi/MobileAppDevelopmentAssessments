@@ -63,10 +63,10 @@ FREEIMAGE_API_KEY=insert_your_api_key_here
 
 The `.env` file is ignored by Git, so your key is not shared.
 
-When creating your app build or publishing, import your secret values to EAS running:
+Before creating an app build, add the key to the `production` environment on EAS (you only need to do this once):
 
 ```
-eas secret:push
+eas env:create --name FREEIMAGE_API_KEY --value insert_your_api_key_here --environment production --visibility sensitive
 ```
 
 ## Running the application
@@ -99,3 +99,20 @@ You can also run `npm run android` or `npm run ios` to open the app directly on 
 ```
 npm test
 ```
+
+## Creating a release
+
+Creating a release on GitHub starts the [release workflow](.github/workflows/release.yml). It runs the unit tests and, if they all pass, builds the app with [EAS Build](https://docs.expo.dev/build/introduction/) and attaches these files to the release:
+
+- an Android `.apk`
+- an iOS simulator build (`.tar.gz`). It runs only on the iOS simulator; an App Store build needs a paid Apple Developer account.
+
+### One-time setup
+
+1. Create an access token on [expo.dev](https://expo.dev/settings/access-tokens) and add it to the GitHub repo as an Actions secret named `EXPO_TOKEN`.
+2. Add `FREEIMAGE_API_KEY` to EAS (see [Set up the image upload API](#3-set-up-the-image-upload-api)).
+3. Run `eas build --platform android --profile release` once on your computer and accept generating a new keystore.
+
+### Publishing
+
+On GitHub, go to **Releases** > **Draft a new release**, create a tag (for example `v1.0.0`), choose the target branch and click **Publish release**. Publishing a release that was saved as a draft does not start the workflow.

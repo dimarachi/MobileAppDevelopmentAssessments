@@ -11,8 +11,8 @@ import { getEnvironentVariable } from '../utils';
 // Expo loads the .env file when the app starts, and app.config.ts exposes the key
 // through 'extra'.
 //
-// When creating your app build or publishing, do not forget to run 'eas secret:push' command
-// to import your secret values to EAS.
+// When creating your app build or publishing, do not forget to add the key to EAS
+// with the 'eas env:create' command (see the README).
 
 //Info about an image after it is uploaded
 export type UploadedImage = {

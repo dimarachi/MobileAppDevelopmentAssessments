@@ -1,0 +1,82 @@
+name: Release build
+
+# Runs when a new release is created on GitHub
+on:
+  release:
+    types: [created]
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test -- --ci
+
+  build:
+    name: Build binaries
+    # Only starts if all the tests pass
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # needed to attach the files to the release
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      # Builds on Expo's servers and waits until both builds finish
+      - name: Build Android and iOS
+        run: eas build --platform all --profile release --non-interactive --json > "$RUNNER_TEMP/builds.json"
+
+      - name: Download the build files
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mkdir dist
+          url() {
+            jq -er --arg platform "$1" '.[] | select(.platform == $platform) | .artifacts.buildUrl' "$RUNNER_TEMP/builds.json"
+          }
+          android_url=$(url ANDROID)
+          ios_url=$(url IOS)
+          name="volunteam-${TAG//\//-}"
+          curl -fL "$android_url" -o "dist/$name.apk"
+          curl -fL "$ios_url" -o "dist/$name-ios-simulator.tar.gz"
+
+      - name: Attach the files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" dist/* --clobber
+
+      - name: Show the links
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
+        run: |
+          {
+            echo "## Release $TAG"
+            echo "Release page: $RELEASE_URL"
+            echo
+            echo "### Downloads"
+            gh release view "$TAG" --json assets --jq '.assets[] | "- [\(.name)](\(.url))"'
+          } >> "$GITHUB_STEP_SUMMARY"
